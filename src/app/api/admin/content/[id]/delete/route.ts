@@ -3,14 +3,14 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 
-interface RouteParams {
-  params: { id: string };
-}
+// No need for a separate RouteParams interface anymore — we can inline it
 
-export async function POST(request: NextRequest, { params }: RouteParams) {
+export async function POST(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }  // ← this is the key change
+) {
   try {
     const session = await getServerSession(authOptions);
-
     if (!session || session.user.role !== 'ADMIN') {
       return NextResponse.json(
         { error: 'Unauthorized' },
@@ -18,7 +18,8 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       );
     }
 
-    const { id } = await params;
+    // Await the params Promise here
+    const { id } = await params;   // ← or: const resolved = await params; const id = resolved.id;
 
     // Check if content exists
     const content = await prisma.content.findUnique({
@@ -41,7 +42,6 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       success: true,
       message: 'Content deleted successfully'
     });
-
   } catch (error) {
     console.error('Error deleting content:', error);
     return NextResponse.json(
